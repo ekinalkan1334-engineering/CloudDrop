@@ -133,3 +133,40 @@ def file_link(req: func.HttpRequest) -> func.HttpResponse:
         "expires_at": expires.isoformat(),
     }
     return func.HttpResponse(json.dumps(body, indent=2), mimetype="application/json")
+
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+def _json(body: dict, status: int) -> func.HttpResponse:
+    return func.HttpResponse(json.dumps(body, indent=2), status_code=status, mimetype="application/json")
+
+
+@app.route(route="files/{name}", methods=["POST"], auth_level=func.AuthLevel.ANONYMOUS)
+@app.queue_output(arg_name="outmsg", queue_name="uploads-queue", connection="AzureWebJobsStorage")
+def upload_file(req: func.HttpRequest, outmsg: func.Out[str]) -> func.HttpResponse:
+    """POST /api/files/{name}: dosyayi yukler ve isleme kuyruguna mesaj birakir."""
+    name = req.route_params["name"]
+    data = req.get_body()
+
+    if not data:
+        return _json({"error": "Dosya bos"}, 400)
+    if len(data) > MAX_UPLOAD_BYTES:
+        return _json({"error": "Dosya 10 MB'tan buyuk olamaz"}, 413)
+
+    blobs = BlobServiceClient.from_connection_string(os.environ["AzureWebJobsStorage"])
+    container = blobs.get_container_client("uploads")
+    try:
+        container.create_container()
+    except ResourceExistsError:
+        pass
+    container.upload_blob(name, data, overwrite=True)
+
+    outmsg.set(json.dumps({
+        "container": "uploads",
+        "blob": name,
+        "size": len(data),
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+    }))
+    logging.info("API ile yuklendi: %s (%s bayt)", name, len(data))
+    return _json({"name": name, "size": len(data), "status": "queued"}, 202)
