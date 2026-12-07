@@ -1,4 +1,4 @@
-"""CloudDrop - Sprint 1: Bir blob icin sureli, sadece-okuma SAS linki uretir."""
+"""CloudDrop: Bir blob icin sureli, sadece-okuma SAS linki uretir."""
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -10,21 +10,23 @@ LINK_SURESI_DAKIKA = 15
 
 
 def main():
-    if len(sys.argv) != 2:
-        print("Kullanim: python scripts/share.py <blob_adi>")
+    if len(sys.argv) not in (2, 3):
+        print("Kullanim: python scripts/share.py <blob_adi> [container]")
         sys.exit(1)
 
     blob_name = sys.argv[1]
+    container_name = sys.argv[2] if len(sys.argv) == 3 else CONTAINER_NAME
+
     service = BlobServiceClient.from_connection_string(CONNECTION_STRING)
-    blob = service.get_blob_client(CONTAINER_NAME, blob_name)
+    blob = service.get_blob_client(container_name, blob_name)
 
     if not blob.exists():
-        print(f"Blob bulunamadi: {blob_name}")
+        print(f"Blob bulunamadi: {container_name}/{blob_name}")
         sys.exit(1)
 
     sas = generate_blob_sas(
         account_name=service.account_name,
-        container_name=CONTAINER_NAME,
+        container_name=container_name,
         blob_name=blob_name,
         account_key=service.credential.account_key,
         permission=BlobSasPermissions(read=True),
