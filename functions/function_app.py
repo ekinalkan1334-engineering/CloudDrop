@@ -3,12 +3,18 @@ import io
 import json
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 import azure.functions as func
 from azure.core.exceptions import ResourceExistsError
 from azure.data.tables import TableServiceClient
-from azure.storage.blob import BlobServiceClient, ContentSettings
+from azure.storage.blob import (
+    BlobSasPermissions,
+    BlobServiceClient,
+    ContentSettings,
+    generate_blob_sas,
+)
 from PIL import Image, UnidentifiedImageError
 
 app = func.FunctionApp()
@@ -91,3 +97,39 @@ def list_files(req: func.HttpRequest) -> func.HttpResponse:
     return func.HttpResponse(
         json.dumps(files, ensure_ascii=False, indent=2), mimetype="application/json"
     )
+
+
+LINK_MINUTES = 15
+
+
+@app.route(route="files/{name}/link", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+def file_link(req: func.HttpRequest) -> func.HttpResponse:
+    """GET /api/files/{name}/link[?thumbnail=true]: 15 dakikalik, sadece-okuma link."""
+    name = req.route_params["name"]
+    container = THUMBNAIL_CONTAINER if req.params.get("thumbnail") == "true" else "uploads"
+
+    blobs = BlobServiceClient.from_connection_string(os.environ["AzureWebJobsStorage"])
+    if not blobs.get_blob_client(container, name).exists():
+        return func.HttpResponse(
+            json.dumps({"error": f"{container}/{name} bulunamadi"}),
+            status_code=404,
+            mimetype="application/json",
+        )
+
+    expires = datetime.now(timezone.utc) + timedelta(minutes=LINK_MINUTES)
+    sas = generate_blob_sas(
+        account_name=blobs.account_name,
+        container_name=container,
+        blob_name=name,
+        account_key=blobs.credential.account_key,
+        permission=BlobSasPermissions(read=True),
+        expiry=expires,
+    )
+    base = os.environ.get("PUBLIC_BLOB_ENDPOINT", blobs.url.rstrip("/"))
+    body = {
+        "name": name,
+        "container": container,
+        "url": f"{base}/{container}/{quote(name)}?{sas}",
+        "expires_at": expires.isoformat(),
+    }
+    return func.HttpResponse(json.dumps(body, indent=2), mimetype="application/json")
