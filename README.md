@@ -30,7 +30,7 @@ User  ◀── SAS download link ◀── HTTP API (Azure Functions)
 ## Roadmap
 
 - [x] **Sprint 1 – Storage basics:** Azurite with Docker Compose, blob upload, time-limited read-only SAS links
-- [ ] **Sprint 2 – Event flow:** queue message on upload, Azure Function generates thumbnails, metadata in Table Storage
+- [x] **Sprint 2 – Event flow:** queue message on upload, Azure Function generates thumbnails, metadata in Table Storage
 - [ ] **Sprint 3 – API:** HTTP-triggered Functions to list files and issue upload/download SAS links
 - [ ] **Sprint 4 – Reliability & security:** poison queue for failed files, least-privilege access
 - [ ] **Sprint 5 – CI/CD:** GitHub Actions running tests against Azurite on every PR
@@ -62,6 +62,24 @@ Requesting the blob **without** the SAS link returns `AuthorizationFailure`: the
 
 > The connection string in `scripts/upload.py` is Azurite's public development key.
 > For real Azure, set `AZURE_STORAGE_CONNECTION_STRING`; no code changes needed.
+
+## Event flow (Sprint 2)
+
+```bash
+docker compose up -d --build        # Azurite + Azure Function (Python 3.12)
+python scripts/upload.py photo.jpg
+python scripts/list_files.py        # photo.jpg: processed | ... | thumbnail: thumbnails/photo.jpg
+python scripts/share.py photo.jpg thumbnails
+docker compose logs -f processor    # watch the Function react
+```
+
+- Uploading a file drops a message on `uploads-queue`. The queue-triggered Function downloads the blob,
+  creates a 200x200 JPEG thumbnail in `thumbnails/` and upserts metadata into the `files` table.
+- Non-image files are recorded as `skipped` instead of failing the pipeline.
+- **Local vs. Azure:** Azurite has no Event Grid, so locally `upload.py` enqueues the message.
+  On Azure, a *Blob Created* event via Event Grid will do this (Sprint 6).
+- The Function runs in the official `azure-functions/python:4-python3.12` image,
+  so no local Functions Core Tools install is needed.
 
 ## License
 
