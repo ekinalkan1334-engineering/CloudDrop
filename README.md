@@ -31,7 +31,7 @@ User  ◀── SAS download link ◀── HTTP API (Azure Functions)
 
 - [x] **Sprint 1 – Storage basics:** Azurite with Docker Compose, blob upload, time-limited read-only SAS links
 - [x] **Sprint 2 – Event flow:** queue message on upload, Azure Function generates thumbnails, metadata in Table Storage
-- [ ] **Sprint 3 – API:** HTTP-triggered Functions to list files and issue upload/download SAS links
+- [x] **Sprint 3 – API:** HTTP-triggered Functions to list files and issue upload/download SAS links
 - [ ] **Sprint 4 – Reliability & security:** poison queue for failed files, least-privilege access
 - [ ] **Sprint 5 – CI/CD:** GitHub Actions running tests against Azurite on every PR
 - [ ] **Sprint 6 – Real Azure:** Terraform deployment, cost alerts, Application Insights
@@ -80,6 +80,24 @@ docker compose logs -f processor    # watch the Function react
   On Azure, a *Blob Created* event via Event Grid will do this (Sprint 6).
 - The Function runs in the official `azure-functions/python:4-python3.12` image,
   so no local Functions Core Tools install is needed.
+
+## HTTP API (Sprint 3)
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/files` | List processed files from Table Storage |
+| `GET` | `/api/files/{name}/link` | 15-minute read-only SAS link (`?thumbnail=true` for the thumbnail) |
+| `POST` | `/api/files/{name}` | Upload a file (raw body, max 10 MB) and enqueue it → `202 Accepted` |
+
+```bash
+curl -X POST --data-binary @photo.jpg http://localhost:7071/api/files/photo.jpg
+curl http://localhost:7071/api/files
+curl "http://localhost:7071/api/files/photo.jpg/link?thumbnail=true"
+```
+
+- The upload endpoint writes to the queue with a Functions **queue output binding**, no extra SDK code.
+- Empty uploads return `400`, files over 10 MB return `413`, unknown files return `404`.
+- Endpoints are anonymous for local development; authentication is planned for Sprint 4.
 
 ## License
 
