@@ -1,3 +1,5 @@
+# CloudDrop ☁️
+
 Event-driven serverless file processing pipeline on **Azure**.
 Developed locally with the **Azurite** emulator, then deployed to Azure with **Terraform**.
 
