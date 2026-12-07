@@ -13,6 +13,8 @@ services:
   processor:
     build: ./functions
     container_name: clouddrop-processor
+    ports:
+      - "7071:80"
     depends_on:
       - azurite
     environment:

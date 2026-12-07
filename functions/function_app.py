@@ -71,3 +71,23 @@ def process_upload(msg: func.QueueMessage) -> None:
     table = TableServiceClient.from_connection_string(conn).create_table_if_not_exists(TABLE_NAME)
     table.upsert_entity(entity)
     logging.info("Tabloya yazildi: %s -> %s", blob_name, entity["status"])
+
+
+@app.route(route="files", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+def list_files(req: func.HttpRequest) -> func.HttpResponse:
+    """GET /api/files: islenen dosyalarin listesini JSON olarak dondurur."""
+    conn = os.environ["AzureWebJobsStorage"]
+    table = TableServiceClient.from_connection_string(conn).create_table_if_not_exists(TABLE_NAME)
+    files = [
+        {
+            "name": e["RowKey"],
+            "size": e["size"],
+            "status": e["status"],
+            "thumbnail": e.get("thumbnail"),
+            "uploaded_at": e["uploaded_at"],
+        }
+        for e in table.list_entities()
+    ]
+    return func.HttpResponse(
+        json.dumps(files, ensure_ascii=False, indent=2), mimetype="application/json"
+    )
