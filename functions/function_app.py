@@ -22,7 +22,7 @@ logging.getLogger("azure").setLevel(logging.WARNING)
 
 THUMBNAIL_CONTAINER = "thumbnails"
 TABLE_NAME = "files"
-THUMBNAIL_SIZE = (200, 200)
+THUMBNAIL_SIZE = (300, 300)
 
 
 def make_thumbnail(data: bytes) -> bytes:
