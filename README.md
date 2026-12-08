@@ -1,5 +1,7 @@
 # CloudDrop ☁️
 
+![CI](https://github.com/ekinalkan1334-engineering/CloudDrop/actions/workflows/ci.yml/badge.svg)
+
 Event-driven serverless file processing pipeline on **Azure**.
 Developed locally with the **Azurite** emulator, then deployed to Azure with **Terraform**.
 
@@ -33,7 +35,7 @@ User  ◀── SAS download link ◀── HTTP API (Azure Functions)
 - [x] **Sprint 2 – Event flow:** queue message on upload, Azure Function generates thumbnails, metadata in Table Storage
 - [x] **Sprint 3 – API:** HTTP-triggered Functions to list files and issue upload/download SAS links
 - [ ] **Sprint 4 – Reliability & security:** poison queue for failed files, least-privilege access
-- [ ] **Sprint 5 – CI/CD:** GitHub Actions running tests against Azurite on every PR
+- [x] **Sprint 5 – CI/CD:** GitHub Actions runs unit tests and builds the Function image on every PR
 - [ ] **Sprint 6 – Real Azure:** Terraform deployment, cost alerts, Application Insights
 
 ## Quick start (Sprint 1)
