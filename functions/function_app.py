@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 import azure.functions as func
-from azure.core.exceptions import ResourceExistsError
+from azure.core.exceptions import ResourceExistsError, ResourceNotFoundError
 from azure.data.tables import TableServiceClient
 from azure.storage.blob import (
     BlobSasPermissions,
@@ -15,7 +15,10 @@ from azure.storage.blob import (
     ContentSettings,
     generate_blob_sas,
 )
+from azure.storage.queue import QueueClient
 from PIL import Image, UnidentifiedImageError
+
+from metrics import render_metrics
 
 app = func.FunctionApp()
 logging.getLogger("azure").setLevel(logging.WARNING)
@@ -170,3 +173,35 @@ def upload_file(req: func.HttpRequest, outmsg: func.Out[str]) -> func.HttpRespon
     }))
     logging.info("API ile yuklendi: %s (%s bayt)", name, len(data))
     return _json({"name": name, "size": len(data), "status": "queued"}, 202)
+
+
+def _queue_length(conn: str, name: str) -> int:
+    try:
+        props = QueueClient.from_connection_string(conn, name).get_queue_properties()
+        return props.approximate_message_count
+    except ResourceNotFoundError:
+        return 0
+
+
+@app.route(route="metrics", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+def metrics(req: func.HttpRequest) -> func.HttpResponse:
+    """GET /api/metrics: Prometheus icin sayilar."""
+    conn = os.environ["AzureWebJobsStorage"]
+    counts = {"processed": 0, "skipped": 0}
+    total_bytes = 0
+    try:
+        table = TableServiceClient.from_connection_string(conn).get_table_client(TABLE_NAME)
+        for e in table.list_entities(select=["status", "size"]):
+            status = e.get("status") or "unknown"
+            counts[status] = counts.get(status, 0) + 1
+            total_bytes += int(e.get("size") or 0)
+    except ResourceNotFoundError:
+        pass
+
+    body = render_metrics(
+        counts,
+        total_bytes,
+        _queue_length(conn, "uploads-queue"),
+        _queue_length(conn, "uploads-queue-poison"),
+    )
+    return func.HttpResponse(body, headers={"Content-Type": "text/plain; version=0.0.4; charset=utf-8"})
