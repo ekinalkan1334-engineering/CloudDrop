@@ -24,5 +24,15 @@ services:
       # Kutunun icinden Azurite'ye "azurite" adiyla ulasiyoruz (127.0.0.1 degil).
       AzureWebJobsStorage: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;TableEndpoint=http://azurite:10002/devstoreaccount1;"
 
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: clouddrop-prometheus
+    depends_on:
+      - processor
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
 volumes:
   azurite-data:
